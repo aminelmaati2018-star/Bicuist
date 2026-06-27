@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Activate Bicuist on this PC</title>
+  <style>
+    :root {
+      --blue-700: #1d4ed8;
+      --blue-600: #2563eb;
+      --green: #1f9d55;
+      --text: #1f2937;
+      --muted: #667085;
+      --soft-blue: #eaf2ff;
+      --soft-green: #eaf8f0;
+      --soft-amber: #fff7e6;
+      --danger: #c2410c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; background: #fff; color: var(--text); min-height: 100dvh; display: flex; flex-direction: column; }
+    header { background: var(--blue-700); color: #fff; padding: 1.25rem 1.25rem 1rem; text-align: center; }
+    header h1 { font-size: 1.35rem; }
+    header p { color: #9bbee8; font-size: .9rem; margin-top: .25rem; }
+    main { flex: 1; padding: 1.5rem 1.25rem 5rem; max-width: 480px; margin: 0 auto; width: 100%; }
+    main.tapjoy-mode { max-width: none; padding: 0 0 5rem; }
+    .lead { font-size: 1rem; color: var(--muted); margin-bottom: 1.25rem; line-height: 1.5; }
+    .panel { background: var(--soft-blue); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+    .panel.compact { margin: 1rem 1.25rem 0; }
+    .panel h2 { font-size: 1rem; margin-bottom: .5rem; }
+    #tapjoy-wall { min-height: 70dvh; width: 100%; background: #fff; }
+    .spinner { width: 36px; height: 36px; border: 3px solid #c7d9f5; border-top-color: var(--blue-600); border-radius: 50%; animation: spin .8s linear infinite; margin: 1rem auto; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--soft-blue); border-top: 1px solid #d9e2f0; padding: .9rem 1.25rem; font-size: .95rem; color: var(--blue-600); }
+    .status-bar.ok { background: var(--soft-green); color: var(--green); }
+    .status-bar.err { background: var(--soft-amber); color: var(--danger); }
+    .partner { font-weight: 600; color: var(--text); margin-top: .35rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Bicuist activation</h1>
+    <p>Unlock lifetime access on this PC</p>
+  </header>
+  <main id="main">
+    <p class="lead" id="lead">
+      Complete one free partner app install from the <strong>Google Play Store</strong> or <strong>App Store</strong> to activate Bicuist on the PC that showed you this link.
+      Your licence stays on that PC only.
+    </p>
+    <div id="working" class="panel">
+      <h2 id="stage-title">Starting…</h2>
+      <div class="spinner" id="spinner"></div>
+      <p id="stage-detail" class="partner"></p>
+    </div>
+    <div id="tapjoy-wall" class="hidden"></div>
+    <div id="done" class="panel hidden">
+      <h2>Activation complete</h2>
+      <p>You can close this page and return to Bicuist on your PC.</p>
+    </div>
+    <div id="failed" class="panel hidden">
+      <h2>Something went wrong</h2>
+      <p id="fail-text"></p>
+    </div>
+  </main>
+  <div id="status-bar" class="status-bar">Preparing…</div>
+
+  <script>
+    const sessionId = location.pathname.split('/').filter(Boolean).pop();
+    const statusBar = document.getElementById('status-bar');
+    const stageTitle = document.getElementById('stage-title');
+    const stageDetail = document.getElementById('stage-detail');
+    const spinner = document.getElementById('spinner');
+    const working = document.getElementById('working');
+    const main = document.getElementById('main');
+    const lead = document.getElementById('lead');
+    const tapjoyWall = document.getElementById('tapjoy-wall');
+    const done = document.getElementById('done');
+    const failed = document.getElementById('failed');
+    const failText = document.getElementById('fail-text');
+
+    const labels = {
+      phone_opened: 'Link opened on your phone',
+      redirecting: 'Looking for a partner app for your region',
+      grace_unlock: 'No partner app for your region — unlocking for free',
+      store_opened: 'Opening partner app page',
+      waiting_partner: 'Install the partner app from the official store',
+      partner_opened: 'Partner app opened — confirming…',
+      confirmed: 'Activation complete',
+      error: 'Could not load partner offer'
+    };
+
+    function setStatus(status, partnerAppName, message) {
+      const text = message || labels[status] || status;
+      statusBar.textContent = partnerAppName && status === 'waiting_partner'
+        ? `Install ${partnerAppName} from Google Play or the App Store`
+        : text;
+      stageTitle.textContent = text;
+      if (partnerAppName && status === 'waiting_partner') {
+        stageDetail.textContent = `Partner app: ${partnerAppName}`;
+      } else if (message) {
+        stageDetail.textContent = message;
+      }
+      statusBar.className = 'status-bar' + (status === 'confirmed' ? ' ok' : status === 'error' ? ' err' : '');
+    }
+
+    async function readJsonResponse(r) {
+      const type = (r.headers.get('content-type') || '').toLowerCase();
+      const text = await r.text();
+      if (!text) {
+        throw new Error('Empty response from activation server.');
+      }
+      if (!type.includes('application/json') && text.trimStart().startsWith('<')) {
+        throw new Error('Activation server returned an error page. Please try again in a minute.');
+      }
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('Activation server returned an invalid response. Please try again.');
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const r = await fetch(`/api/session/${sessionId}/status`);
+        if (!r.ok) return;
+        const j = await readJsonResponse(r);
+        if (j.status === 'confirmed') {
+          spinner.classList.add('hidden');
+          working.classList.add('hidden');
+          done.classList.remove('hidden');
+          if (j.message) {
+            document.querySelector('#done p').textContent = j.message + ' You can close this page and return to Bicuist on your PC.';
+          }
+          setStatus('confirmed', j.partnerAppName, j.message);
+          clearInterval(pollTimer);
+        }
+      } catch { /* ignore */ }
+    }
+
+    let pollTimer;
+
+    async function begin() {
+      setStatus('redirecting');
+      try {
+        const r = await fetch(`/api/session/${sessionId}/begin`, { method: 'POST' });
+        const j = await readJsonResponse(r);
+        if (!r.ok) throw new Error(j.error || 'Activation failed');
+
+        if (j.alreadyDone || j.status === 'confirmed') {
+          working.classList.add('hidden');
+          done.classList.remove('hidden');
+          if (j.message) {
+            document.querySelector('#done p').textContent = j.message + ' You can close this page and return to Bicuist on your PC.';
+          }
+          setStatus('confirmed', j.partnerAppName, j.message);
+          return;
+        }
+
+        pollTimer = setInterval(pollStatus, 2500);
+
+        setStatus('waiting_partner', j.partnerAppName);
+        if (!j.redirectUrl) throw new Error('No partner redirect URL returned.');
+        window.location.replace(j.redirectUrl);
+      } catch (e) {
+        spinner.classList.add('hidden');
+        working.classList.add('hidden');
+        failed.classList.remove('hidden');
+        failText.textContent = e.message || 'Try again from the PC app.';
+        setStatus('error');
+      }
+    }
+
+    begin();
+  </script>
+</body>
+</html>

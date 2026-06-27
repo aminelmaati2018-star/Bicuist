@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CleanupTool</RootNamespace>
+    <AssemblyName>CleanupTool.Core</AssemblyName>
+    <Description>Core models, abstractions, and configuration for Cleanup Tool</Description>
+  </PropertyGroup>
+
+</Project>

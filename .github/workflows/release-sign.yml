@@ -1,0 +1,73 @@
+name: Release sign
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+  SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+  SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+
+jobs:
+  release-sign:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pre-VM smoke suite
+        run: powershell -ExecutionPolicy Bypass -File scripts/run-pre-vm-tests.ps1
+
+      - name: Publish unsigned release
+        run: powershell -ExecutionPolicy Bypass -File scripts/publish-release.ps1 -SkipWebCopy
+
+      - name: Stage SignPath artifact
+        run: powershell -ExecutionPolicy Bypass -File scripts/package-signpath-artifact.ps1
+
+      - name: Upload unsigned artifact
+        id: upload-unsigned-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release
+          path: artifacts/unsigned-signpath
+
+      - name: Submit signing request
+        id: signpath
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned-artifact.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Finalize signed release
+        run: powershell -ExecutionPolicy Bypass -File scripts/finalize-signed-release.ps1 -SignedRoot signed
+
+      - name: Upload signed release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-release
+          path: |
+            release/CleanupTool.exe
+            release/payload.zip
+            release/payload.version
+            web/public/download/CleanupTool.exe
+            web/public/download/payload.zip
+            web/public/download/payload.version
+
+      - name: Verify Authenticode (release)
+        run: powershell -ExecutionPolicy Bypass -File scripts/verify-authenticode.ps1 -RequireValid

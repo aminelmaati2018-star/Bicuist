@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>CleanupTool.Tests.Unit</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CleanupTool.Core\CleanupTool.Core.csproj" />
+    <ProjectReference Include="..\..\src\CleanupTool.Infrastructure\CleanupTool.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\CleanupTool.App\CleanupTool.App.csproj" />
+  </ItemGroup>
+
+</Project>

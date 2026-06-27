@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Secrets scan
+        run: powershell -ExecutionPolicy Bypass -File scripts/scan-secrets.ps1
+
+      - name: Restore
+        run: dotnet restore CleanupTool.sln
+
+      - name: Build
+        run: dotnet build CleanupTool.sln -c Release --no-restore
+
+      - name: Vulnerable package audit
+        run: dotnet list CleanupTool.sln package --vulnerable --include-transitive
+
+      - name: Unit and integration tests
+        run: dotnet test CleanupTool.sln -c Release --no-build
+
+      - name: Pre-VM smoke suite
+        run: powershell -ExecutionPolicy Bypass -File scripts/run-pre-vm-tests.ps1
+
+  sbom:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install CycloneDX CLI
+        run: dotnet tool install CycloneDX --tool-path .tools
+
+      - name: Generate SBOM
+        run: |
+          dotnet restore CleanupTool.sln
+          .tools/dotnet-cyclonedx CleanupTool.sln -o artifacts/sbom -f -sn CleanupTool -sv 0.1.0
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: artifacts/sbom/*

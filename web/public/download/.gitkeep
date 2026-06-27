@@ -1,0 +1,2 @@
+# Place CleanupTool.exe here after running scripts/publish-release.ps1
+# Example: copy release\CleanupTool.exe web\public\download\CleanupTool.exe

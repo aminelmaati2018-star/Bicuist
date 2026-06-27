@@ -1,0 +1,31 @@
+# Build output
+**/bin/
+**/obj/
+
+# Release artifacts (built in CI / publish-release.ps1)
+release/
+artifacts/
+
+# Website deploy binaries (built by publish-release.ps1)
+web/public/download/*.exe
+web/public/download/payload.zip
+web/public/download/payload.version
+
+# Launcher embed slot (filled by publish-release.ps1 locally only)
+src/CleanupTool.Launcher/payload/payload.zip
+
+# Screenshots / temp tools
+bicuist-ui-screenshot.bmp
+scripts/take-screenshot.ps1
+scripts/read-screenshot-pixels.ps1
+scripts/verify-new-ui.ps1
+
+# VS/Rider artefacts
+.vs/
+*.user
+*.suo
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store

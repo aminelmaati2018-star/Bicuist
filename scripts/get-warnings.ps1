@@ -1,0 +1,1 @@
+dotnet build C:\Users\amine\Desktop\CleanupTool\src\CleanupTool.App\CleanupTool.App.csproj 2>&1 | Where-Object { $_ -match 'warning' }
