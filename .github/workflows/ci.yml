@@ -51,7 +51,7 @@ jobs:
       - name: Generate SBOM
         run: |
           dotnet restore CleanupTool.sln
-          .tools/dotnet-cyclonedx CleanupTool.sln -o artifacts/sbom -f -sn CleanupTool -sv 0.1.0
+          .tools/dotnet-cyclonedx CleanupTool.sln -o artifacts/sbom -F Json -sn CleanupTool -sv 0.1.0
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@v4
